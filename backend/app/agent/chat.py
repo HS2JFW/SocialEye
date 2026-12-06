@@ -7,6 +7,8 @@ from app.config import settings
 from app.db.models import Content, Evaluation, DailyIndex
 from app.analyzer.aggregator import DIMENSIONS
 from app.analyzer.clustering import get_issue_clusters
+from app.analyzer.provinces import extract_provinces
+from app.analyzer.map_data import get_thailand_map_overview
 
 CHAT_SYSTEM_PROMPT = """คุณคือ "SocialEye Moral Intelligence Assistant" ผู้ช่วย AI อัจฉริยะด้านการวิเคราะห์ดัชนีคุณธรรม 5 ด้านของประเทศไทย
 พัฒนาขึ้นเพื่อสนับสนุนนักวิเคราะห์นโยบาย ผู้บริหารองค์กร และนักวิจัย ตามกรอบของศูนย์คุณธรรม (องค์การมหาชน)
@@ -37,7 +39,8 @@ async def answer_moral_chat(
     """
     latest_user_msg = messages[-1]["content"] if messages else ""
 
-    # 1. Retrieve Current 5 Dimension Scores
+    # 1. Retrieve Current 5 Dimension Scores (National + Requested Province if any)
+    mentioned_provinces = extract_provinces(latest_user_msg)
     stmt_idx = select(DailyIndex).where(DailyIndex.province == "ระดับประเทศ").order_by(desc(DailyIndex.date)).limit(5)
     idx_rows = (await session.execute(stmt_idx)).scalars().all()
     index_context = "คะแนนดัชนีคุณธรรมภาพรวมระดับประเทศล่าสุด (เต็ม 5.00):\n"
@@ -48,25 +51,55 @@ async def answer_moral_chat(
     else:
         index_context += "- พอเพียง: 2.50 | วินัย: 2.50 | สุจริต: 2.50 | จิตอาสา: 2.50 | กตัญญู: 2.50\n"
 
-    # 2. Retrieve Relevant Evaluated News
-    search_keywords = [w for w in latest_user_msg.split() if len(w) > 2]
-    stmt_news = select(Content, Evaluation).join(Evaluation, Content.id == Evaluation.content_id)
-    
-    # Simple search filter
-    if search_keywords:
-        conditions = [Content.title.ilike(f"%{kw}%") for kw in search_keywords[:3]]
-        stmt_news = stmt_news.where(or_(*conditions))
-    
-    stmt_news = stmt_news.order_by(desc(Content.published_at)).limit(6)
-    news_rows = (await session.execute(stmt_news)).all()
+    if mentioned_provinces:
+        map_overview = await get_thailand_map_overview(session)
+        prov_lookup = {p["province"]: p for p in map_overview.get("provinces", [])}
+        for prov_name in mentioned_provinces:
+            p_info = prov_lookup.get(prov_name)
+            if p_info:
+                p_scores = p_info.get("scores", {})
+                index_context += (
+                    f"\nคะแนนดัชนีคุณธรรมเฉพาะจังหวัด{prov_name} "
+                    f"(คำนวณจากข่าวทั้งหมด {p_info.get('total_items', 0)} รายการ, คะแนนรวม {p_info.get('overall_score', 2.50):.2f}/5.00):\n"
+                )
+                for dim_key, dim_label in DIMENSIONS:
+                    index_context += f"- {dim_label}: {p_scores.get(dim_key, 2.50):.2f}\n"
 
-    # Fallback recent if no match
+    # 2. Retrieve Relevant Evaluated News (Prioritize mentioned provinces, then keyword search, then recent fallback)
+    news_rows = []
+    if mentioned_provinces:
+        stmt_all = (
+            select(Content, Evaluation)
+            .join(Evaluation, Content.id == Evaluation.content_id)
+            .order_by(desc(Content.published_at))
+        )
+        all_rows = (await session.execute(stmt_all)).all()
+        target_set = set(mentioned_provinces)
+        news_rows = [
+            (c, ev) for (c, ev) in all_rows
+            if ev.province in target_set
+            or (isinstance(ev.provinces, list) and any(p in target_set for p in ev.provinces))
+        ][:10]
+
+    if not news_rows:
+        search_keywords = [w for w in latest_user_msg.split() if len(w) > 2]
+        stmt_news = select(Content, Evaluation).join(Evaluation, Content.id == Evaluation.content_id)
+        if search_keywords:
+            conditions = []
+            for kw in search_keywords[:4]:
+                conditions.append(Content.title.ilike(f"%{kw}%"))
+                conditions.append(Content.text.ilike(f"%{kw}%"))
+            stmt_news = stmt_news.where(or_(*conditions))
+        stmt_news = stmt_news.order_by(desc(Content.published_at)).limit(8)
+        news_rows = (await session.execute(stmt_news)).all()
+
+    # Fallback recent if still no match
     if not news_rows:
         stmt_fallback = (
             select(Content, Evaluation)
             .join(Evaluation, Content.id == Evaluation.content_id)
             .order_by(desc(Content.published_at))
-            .limit(6)
+            .limit(8)
         )
         news_rows = (await session.execute(stmt_fallback)).all()
 
@@ -74,13 +107,16 @@ async def answer_moral_chat(
     citations = []
 
     for content, eval_obj in news_rows:
+        prov_display = ", ".join(eval_obj.provinces) if isinstance(eval_obj.provinces, list) and eval_obj.provinces else eval_obj.province
         citations.append({
             "title": content.title,
             "source": content.source,
             "url": content.url,
-            "province": eval_obj.province
+            "province": prov_display
         })
-        news_context += f"- ข่าว: \"{content.title}\" | แหล่งที่มา: {content.source} | จังหวัด: {eval_obj.province}\n"
+        news_context += f"- ข่าว: \"{content.title}\" | แหล่งที่มา: {content.source} | จังหวัด: {prov_display}\n"
+        if eval_obj.news_summary:
+            news_context += f"  สรุปข่าว: {eval_obj.news_summary}\n"
         if eval_obj.evidence_quote:
             news_context += f"  หลักฐาน: \"{eval_obj.evidence_quote}\"\n"
         if eval_obj.rationale:
@@ -126,7 +162,7 @@ async def answer_moral_chat(
         "model": llm_cfg["model"],
         "messages": llm_messages,
         "temperature": 0.2,
-        "max_tokens": 600
+        "max_tokens": 1200
     }
 
     url = f"{llm_cfg['endpoint']}/chat/completions"
