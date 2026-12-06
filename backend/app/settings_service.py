@@ -126,6 +126,7 @@ DEFAULT_SETTINGS: Dict[str, Dict[str, Any]] = {
     "smtp_user": {"value": "", "is_secret": False},
     "smtp_password": {"value": "", "is_secret": True},
     "alert_line_enabled": {"value": False, "is_secret": False},
+    "line_delivery_mode": {"value": "broadcast", "is_secret": False},
     "line_channel_access_token": {"value": "", "is_secret": True},
     "line_target_id": {"value": "", "is_secret": False},
     "retention_days": {"value": 90, "is_secret": False},
@@ -256,33 +257,53 @@ async def update_settings(
     return await get_all_settings(session, mask_secrets=True)
 
 
+async def dispatch_line_message(cfg: Dict[str, Any], text_msg: str) -> Dict[str, Any]:
+    """Dispatches a LINE Messaging API text message using either broadcast or push mode."""
+    token = (cfg.get("line_channel_access_token") or "").strip()
+    if not token:
+        return {"status": "error", "message": "กรุณาระบุ LINE Channel Access Token"}
+
+    mode = (cfg.get("line_delivery_mode") or "broadcast").strip().lower()
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    messages_payload = [{"type": "text", "text": text_msg[:1800]}]
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        if mode == "broadcast":
+            res = await client.post(
+                "https://api.line.me/v2/bot/message/broadcast",
+                headers=headers,
+                json={"messages": messages_payload},
+            )
+            if res.status_code >= 400:
+                return {"status": "error", "message": f"LINE API ตอบกลับ {res.status_code}: {res.text}"}
+            return {"status": "success", "message": "ส่งข้อความ Broadcast ไปยังผู้ติดตาม LINE OA ทุกคนสำเร็จ"}
+
+        raw_targets = (cfg.get("line_target_id") or "").strip()
+        targets = [t.strip() for t in raw_targets.split(",") if t.strip()]
+        if not targets:
+            return {"status": "error", "message": "กรุณาระบุ LINE User / Group ID อย่างน้อย 1 รายการ (หรือสลับเป็นโหมด Broadcast)"}
+
+        for target_id in targets:
+            res = await client.post(
+                "https://api.line.me/v2/bot/message/push",
+                headers=headers,
+                json={"to": target_id, "messages": messages_payload},
+            )
+            if res.status_code >= 400:
+                return {"status": "error", "message": f"LINE API ตอบกลับ {res.status_code} ({target_id}): {res.text}"}
+
+        return {"status": "success", "message": f"ส่งข้อความ Push ไปยังปลายทาง {len(targets)} รายการสำเร็จ"}
+
+
 async def send_test_notification(session: AsyncSession, channel: str) -> Dict[str, Any]:
     raw = await get_all_settings(session, mask_secrets=False)
     cfg = raw["settings"]
 
     if channel == "line":
-        token = (cfg.get("line_channel_access_token") or "").strip()
-        target_id = (cfg.get("line_target_id") or "").strip()
-        if not token or not target_id:
-            return {"status": "error", "message": "กรุณาระบุ LINE Channel Access Token และ Target ID ให้ครบถ้วน"}
-
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            res = await client.post(
-                "https://api.line.me/v2/bot/message/push",
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                json={
-                    "to": target_id,
-                    "messages": [
-                        {
-                            "type": "text",
-                            "text": "[SocialEye] ทดสอบการเชื่อมต่อแจ้งเตือนผ่าน LINE Official Account สำเร็จ",
-                        }
-                    ],
-                },
-            )
-        if res.status_code >= 400:
-            return {"status": "error", "message": f"LINE API ตอบกลับ {res.status_code}: {res.text}"}
-        return {"status": "success", "message": "ส่งข้อความทดสอบไปยัง LINE OA สำเร็จ"}
+        return await dispatch_line_message(
+            cfg,
+            "[SocialEye] ทดสอบการเชื่อมต่อแจ้งเตือนผ่าน LINE Official Account สำเร็จ",
+        )
 
     if channel == "email":
         host = (cfg.get("smtp_host") or "").strip()

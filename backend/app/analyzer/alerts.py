@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.analyzer.aggregator import DIMENSIONS, extract_eval_dimension_scores
 from app.db.models import Alert, Evaluation, Content, DailyIndex
-from app.settings_service import get_all_settings
+from app.settings_service import get_all_settings, dispatch_line_message
 
 
 async def _dispatch_external_alert(session: AsyncSession, alert: Alert) -> None:
@@ -18,20 +18,9 @@ async def _dispatch_external_alert(session: AsyncSession, alert: Alert) -> None:
     cfg = raw["settings"]
     text_msg = f"[{alert.level}] {alert.title}\n{alert.description}"
 
-    if cfg.get("alert_line_enabled") and cfg.get("line_channel_access_token") and cfg.get("line_target_id"):
+    if cfg.get("alert_line_enabled") and cfg.get("line_channel_access_token"):
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                await client.post(
-                    "https://api.line.me/v2/bot/message/push",
-                    headers={
-                        "Authorization": f"Bearer {cfg['line_channel_access_token']}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "to": cfg["line_target_id"],
-                        "messages": [{"type": "text", "text": text_msg[:1800]}],
-                    },
-                )
+            await dispatch_line_message(cfg, text_msg)
         except Exception as exc:
             print(f"[Alert] LINE dispatch notice: {exc}")
 

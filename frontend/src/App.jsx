@@ -4223,21 +4223,46 @@ export default function App() {
                     </button>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <input
-                      type="password"
-                      value={sysSettings.line_channel_access_token ?? ''}
-                      onChange={(e) => setSysSettings({ ...sysSettings, line_channel_access_token: e.target.value })}
-                      placeholder="LINE Channel Access Token"
-                      className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
-                    />
-                    <input
-                      type="text"
-                      value={sysSettings.line_target_id ?? ''}
-                      onChange={(e) => setSysSettings({ ...sysSettings, line_target_id: e.target.value })}
-                      placeholder="LINE User / Group ID"
-                      className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
-                    />
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-slate-600">โหมดการส่ง LINE OA</label>
+                      <select
+                        value={sysSettings.line_delivery_mode || 'broadcast'}
+                        onChange={(e) => setSysSettings({ ...sysSettings, line_delivery_mode: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                      >
+                        <option value="broadcast">Broadcast — ส่งให้ผู้ติดตาม LINE OA ทุกคน</option>
+                        <option value="push">Push — ส่งเฉพาะ User / Group ID ที่ระบุ</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-slate-600">LINE Channel Access Token</label>
+                      <input
+                        type="password"
+                        value={sysSettings.line_channel_access_token ?? ''}
+                        onChange={(e) => setSysSettings({ ...sysSettings, line_channel_access_token: e.target.value })}
+                        placeholder="LINE Channel Access Token (Long-lived)"
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                      />
+                    </div>
                   </div>
+                  {(sysSettings.line_delivery_mode || 'broadcast') === 'push' ? (
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-slate-600">
+                        LINE User / Group ID (ใส่ได้หลาย ID คั่นด้วยเครื่องหมายจุลภาค ,)
+                      </label>
+                      <input
+                        type="text"
+                        value={sysSettings.line_target_id ?? ''}
+                        onChange={(e) => setSysSettings({ ...sysSettings, line_target_id: e.target.value })}
+                        placeholder="เช่น C1234567890abcdef..., U0987654321fedcba..."
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      โหมด Broadcast จะส่งข้อความแจ้งเตือนไปยังผู้ติดตามทุกคนของ LINE Official Account นี้โดยอัตโนมัติ (ไม่ต้องกรอก User/Group ID)
+                    </p>
+                  )}
                 </div>
 
                 {/* Email SMTP */}
