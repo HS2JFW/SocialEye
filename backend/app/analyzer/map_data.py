@@ -46,23 +46,25 @@ async def get_thailand_map_overview(session: AsyncSession) -> Dict[str, Any]:
     Computes comprehensive moral health statistics across 6 regions and 77 provinces
     using Entity-Level Aggregation (respecting human-reviewed overrides).
     """
-    stmt = (
-        select(Evaluation)
-        .where(Evaluation.province != "ระดับประเทศ")
-    )
+    stmt = select(Evaluation)
     eval_rows = (await session.execute(stmt)).scalars().all()
 
     prov_buckets: Dict[str, Dict[str, Any]] = {}
     for ev in eval_rows:
-        prov = ev.province
-        if prov not in prov_buckets:
-            prov_buckets[prov] = {
-                "total_items": 0,
-                "dims": {k: [] for k, _ in DIMENSIONS},
-            }
-        prov_buckets[prov]["total_items"] += 1
-        for dim_key, _ in DIMENSIONS:
-            prov_buckets[prov]["dims"][dim_key].extend(extract_eval_dimension_scores(ev, dim_key))
+        ev_provs = [p for p in (ev.provinces or []) if isinstance(p, str) and p not in ("ระดับประเทศ", "หลายจังหวัด")]
+        if not ev_provs and ev.province and ev.province not in ("ระดับประเทศ", "หลายจังหวัด"):
+            ev_provs = [ev.province]
+        if not ev_provs:
+            continue
+        for prov in ev_provs:
+            if prov not in prov_buckets:
+                prov_buckets[prov] = {
+                    "total_items": 0,
+                    "dims": {k: [] for k, _ in DIMENSIONS},
+                }
+            prov_buckets[prov]["total_items"] += 1
+            for dim_key, _ in DIMENSIONS:
+                prov_buckets[prov]["dims"][dim_key].extend(extract_eval_dimension_scores(ev, dim_key))
 
     db_provinces = {}
     for prov, bucket in prov_buckets.items():

@@ -69,3 +69,13 @@ _Avoid_: Trend Score, Popularity Rating
 **Trending Topic**:
 A daily high-volume search query in Thailand captured from Google Trends and classified for relevance to the five moral dimensions.
 _Avoid_: Hot Search, Viral Keyword
+
+### Geographic Scope
+
+**Domestic News**:
+A media item whose primary event, actors, or direct societal impact occur within Thailand or directly involve Thai communities, excluding purely foreign events.
+_Avoid_: Local News, Thai Feed
+
+**Provincial Attribution**:
+Assigning a media item to every Thai province it directly involves for regional mapping, while counting each media item once in the national index.
+_Avoid_: Multi-Tagging, Province Split

@@ -31,6 +31,7 @@ async def init_db():
             await conn.execute(text("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS news_summary TEXT;"))
             await conn.execute(text("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS overall_virtues JSON;"))
             await conn.execute(text("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS entity_evaluations JSON;"))
+            await conn.execute(text("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS provinces JSON;"))
         except Exception as e:
             print(f"[SocialEye] Migration notice: {e}")
 

@@ -39,6 +39,7 @@ class Evaluation(Base):
     rationale = Column(Text, nullable=True)
     evidence_quote = Column(Text, nullable=True)
     province = Column(String(100), default="ระดับประเทศ", index=True)
+    provinces = Column(JSON, nullable=True, default=list) # All involved Thai provinces e.g. ["เชียงใหม่", "ลำพูน"]
     flags = Column(JSON, default=list) # e.g. ["satire", "unverified", "opinion"]
     comment_sentiment = Column(Float, nullable=True)
 

@@ -1644,7 +1644,7 @@ export default function App() {
                                 <span>•</span>
                                 <span className="flex items-center gap-1 text-slate-600">
                                   <MapPin className="w-3 h-3 text-slate-400" />
-                                  {ev.province || 'ระดับประเทศ'}
+                                  {ev.provinces?.length > 0 ? ev.provinces.join(', ') : (ev.province || 'ระดับประเทศ')}
                                 </span>
                                 {item.published_at && (
                                   <>
@@ -1992,18 +1992,18 @@ export default function App() {
                           ข่าวยืนยันในพื้นที่ ({selectedMapProvince.province})
                         </span>
                         <span className="text-[11px] text-slate-400">
-                          {feed.filter(f => f.evaluation?.province === selectedMapProvince.province).length} รายการ
+                          {feed.filter(f => f.evaluation?.provinces?.includes(selectedMapProvince.province) || f.evaluation?.province === selectedMapProvince.province).length} รายการ
                         </span>
                       </div>
 
                       <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                        {feed.filter(f => f.evaluation?.province === selectedMapProvince.province).length === 0 ? (
+                        {feed.filter(f => f.evaluation?.provinces?.includes(selectedMapProvince.province) || f.evaluation?.province === selectedMapProvince.province).length === 0 ? (
                           <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-400 text-center">
                             ยังไม่มีข่าวยืนยันที่ระบุพิกัดจังหวัดนี้โดยตรง (ระบบใช้ค่าเกณฑ์กลาง 2.50)
                           </div>
                         ) : (
                           feed
-                            .filter(f => f.evaluation?.province === selectedMapProvince.province)
+                            .filter(f => f.evaluation?.provinces?.includes(selectedMapProvince.province) || f.evaluation?.province === selectedMapProvince.province)
                             .slice(0, 3)
                             .map((item) => (
                               <div key={item.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-200 transition text-xs space-y-1">
@@ -4105,6 +4105,22 @@ export default function App() {
                     className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
                   >
                     {savingSettings ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await authFetch('/api/admin/purge-foreign', { method: 'POST' });
+                        const data = await res.json();
+                        setSettingsMsg(data.message || 'เริ่มตรวจสอบและล้างข่าวต่างประเทศแล้ว');
+                        fetchSystemStatus();
+                      } catch {
+                        setSettingsMsg('ไม่สามารถสั่งล้างข่าวต่างประเทศได้');
+                      }
+                    }}
+                    className="px-4 py-2 rounded-lg bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 text-xs font-semibold transition"
+                  >
+                    ล้างข่าวต่างประเทศเก่า & คำนวณดัชนีใหม่
                   </button>
                   {sysMeta.ingest_interval_minutes?.updated_by && (
                     <span className="text-[11px] text-slate-400">

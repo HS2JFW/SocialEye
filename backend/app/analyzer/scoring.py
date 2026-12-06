@@ -4,7 +4,7 @@ import httpx
 from typing import Dict, Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
-from app.analyzer.provinces import extract_province
+from app.analyzer.provinces import extract_province, extract_provinces, normalize_provinces
 from app.analyzer.few_shot import get_dynamic_few_shot_prompt
 
 SCORING_JSON_SCHEMA = """# Output JSON Schema
@@ -13,7 +13,8 @@ SCORING_JSON_SCHEMA = """# Output JSON Schema
 {
   "is_thai_domestic": true,
   "news_summary": "สรุปใจความสำคัญของข่าวสั้นๆ 1-2 ประโยค",
-  "province": "ชื่อจังหวัดที่เกิดเหตุ (ถ้าไม่ระบุให้ตอบ 'ระดับประเทศ')",
+  "provinces": ["รายชื่อจังหวัดในประเทศไทยทั้งหมดที่เกี่ยวข้องในข่าว เช่น ['เชียงใหม่', 'ลำพูน'] ถ้าไม่ระบุจังหวัดเฉพาะให้ตอบ []"],
+  "province": "ชื่อจังหวัดหลักที่เกิดเหตุ (ถ้ามีหลายจังหวัดให้ระบุจังหวัดแรก หรือถ้าไม่ระบุให้ตอบ 'ระดับประเทศ')",
   "flags": ["satire", "unverified", "opinion"],
   "overall_virtues": {
     "sufficiency": { "has_positive": false, "has_negative": false, "max_positive": 0, "min_negative": 0 },
@@ -48,6 +49,7 @@ def _normalize_entity_scoring(parsed: Dict[str, Any], title: str, text: str) -> 
         parsed["entity_evaluations"] = []
         parsed["flags"] = parsed.get("flags") if isinstance(parsed.get("flags"), list) else []
         parsed["province"] = "ระดับประเทศ"
+        parsed["provinces"] = []
         return parsed
 
     entities = parsed.get("entity_evaluations") or []
@@ -94,8 +96,19 @@ def _normalize_entity_scoring(parsed: Dict[str, Any], title: str, text: str) -> 
 
     if not parsed.get("evidence_quote"):
         parsed["evidence_quote"] = first_evidence or parsed.get("news_summary") or title[:120]
-    if not parsed.get("province") or parsed.get("province") == "ระดับประเทศ":
-        parsed["province"] = extract_province(title + " " + text)
+
+    raw_provs = parsed.get("provinces") if isinstance(parsed.get("provinces"), list) else []
+    if parsed.get("province") and parsed.get("province") not in ("ระดับประเทศ", "หลายจังหวัด"):
+        raw_provs = [parsed["province"]] + list(raw_provs)
+    norm_provs = normalize_provinces(raw_provs, fallback_text=f"{title} {text}")
+    parsed["provinces"] = norm_provs
+    if len(norm_provs) == 1:
+        parsed["province"] = norm_provs[0]
+    elif len(norm_provs) > 1:
+        parsed["province"] = "หลายจังหวัด"
+    else:
+        parsed["province"] = "ระดับประเทศ"
+
     if not isinstance(parsed.get("flags"), list):
         parsed["flags"] = []
     return parsed
@@ -155,14 +168,25 @@ async def evaluate_content_with_llm(title: str, text: str, session: Optional[Asy
                 return _normalize_entity_scoring(parsed, title, text)
 
             # Fallback province if needed
-            if not parsed.get("province") or parsed.get("province") == "ระดับประเทศ":
-                parsed["province"] = extract_province(title + " " + text)
+            raw_provs = parsed.get("provinces") if isinstance(parsed.get("provinces"), list) else []
+            if parsed.get("province") and parsed.get("province") not in ("ระดับประเทศ", "หลายจังหวัด"):
+                raw_provs = [parsed["province"]] + list(raw_provs)
+            norm_provs = normalize_provinces(raw_provs, fallback_text=f"{title} {text}")
+            parsed["provinces"] = norm_provs
+            if len(norm_provs) == 1:
+                parsed["province"] = norm_provs[0]
+            elif len(norm_provs) > 1:
+                parsed["province"] = "หลายจังหวัด"
+            else:
+                parsed["province"] = "ระดับประเทศ"
 
             return parsed
         except Exception as e:
             # Fallback heuristic evaluation if LLM fails
-            prov = extract_province(title + " " + text)
+            provs = extract_provinces(title + " " + text)
+            prov = provs[0] if len(provs) == 1 else ("หลายจังหวัด" if len(provs) > 1 else "ระดับประเทศ")
             return {
+                "is_thai_domestic": True,
                 "sufficiency": {"relevant": False, "score": None, "rationale": f"LLM error: {str(e)}"},
                 "discipline": {"relevant": False, "score": None, "rationale": ""},
                 "integrity": {"relevant": False, "score": None, "rationale": ""},
@@ -170,5 +194,6 @@ async def evaluate_content_with_llm(title: str, text: str, session: Optional[Asy
                 "gratitude": {"relevant": False, "score": None, "rationale": ""},
                 "evidence_quote": title[:100],
                 "province": prov,
+                "provinces": provs,
                 "flags": ["unverified"]
             }

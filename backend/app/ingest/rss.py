@@ -153,6 +153,7 @@ async def run_ingestion_pipeline(session: AsyncSession, max_items_per_feed: int 
                         gratitude_score=orig_scores["gratitude"],
                         evidence_quote=eval_res.get("evidence_quote"),
                         province=eval_res.get("province", "ระดับประเทศ"),
+                        provinces=eval_res.get("provinces", []),
                         flags=eval_res.get("flags", []),
                         rationale=json_rationales(eval_res),
                         original_ai_scores=orig_scores,

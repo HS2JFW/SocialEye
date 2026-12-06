@@ -178,20 +178,22 @@ async def get_provinces_ranking(
     _: UserContext = Depends(require_viewer),
 ):
     """Returns moral scores aggregated per province using Entity-Level Aggregation."""
-    stmt = (
-        select(Evaluation)
-        .where(Evaluation.province != "ระดับประเทศ")
-    )
+    stmt = select(Evaluation)
     eval_rows = (await session.execute(stmt)).scalars().all()
 
     prov_buckets = {}
     for ev in eval_rows:
-        prov = ev.province
-        if prov not in prov_buckets:
-            prov_buckets[prov] = {"total_items": 0, "dims": {k: [] for k, _ in DIMENSIONS}}
-        prov_buckets[prov]["total_items"] += 1
-        for dim_key, _ in DIMENSIONS:
-            prov_buckets[prov]["dims"][dim_key].extend(extract_eval_dimension_scores(ev, dim_key))
+        ev_provs = [p for p in (ev.provinces or []) if isinstance(p, str) and p not in ("ระดับประเทศ", "หลายจังหวัด")]
+        if not ev_provs and ev.province and ev.province not in ("ระดับประเทศ", "หลายจังหวัด"):
+            ev_provs = [ev.province]
+        if not ev_provs:
+            continue
+        for prov in ev_provs:
+            if prov not in prov_buckets:
+                prov_buckets[prov] = {"total_items": 0, "dims": {k: [] for k, _ in DIMENSIONS}}
+            prov_buckets[prov]["total_items"] += 1
+            for dim_key, _ in DIMENSIONS:
+                prov_buckets[prov]["dims"][dim_key].extend(extract_eval_dimension_scores(ev, dim_key))
 
     provinces = []
     for prov, bucket in sorted(prov_buckets.items(), key=lambda x: x[1]["total_items"], reverse=True):
@@ -238,6 +240,7 @@ async def get_content_feed(
             "evaluation": {
                 "id": evaluation.id,
                 "province": evaluation.province,
+                "provinces": evaluation.provinces or [],
                 "evidence_quote": evaluation.evidence_quote,
                 "flags": evaluation.flags or [],
                 "scores": {
@@ -990,6 +993,7 @@ async def _bg_reevaluate_recent(limit: int = 30):
                 ev.gratitude_score = orig_scores["gratitude"]
                 ev.evidence_quote = eval_res.get("evidence_quote")
                 ev.province = eval_res.get("province", ev.province)
+                ev.provinces = eval_res.get("provinces", ev.provinces or [])
                 ev.flags = eval_res.get("flags", [])
                 ev.original_ai_scores = orig_scores
                 ev.news_summary = eval_res.get("news_summary")
@@ -1249,4 +1253,65 @@ async def trigger_google_trends_sync(
     return {
         "status": "started",
         "message": "เริ่มซิงค์ข้อมูล Google Trends ในพื้นหลังแล้ว กรุณาติดตามสถานะที่แถบด้านบน",
+    }
+
+
+async def _bg_purge_foreign_news():
+    from sqlalchemy import delete
+    from app.analyzer.aggregator import calculate_daily_indices
+    task_id = task_tracker.start_task("purge_foreign", "กำลังตรวจสอบและล้างข่าวต่างประเทศออกจากฐานข้อมูล", total=0)
+    try:
+        async with AsyncSessionLocal() as session:
+            contents = (await session.execute(select(Content))).scalars().all()
+            total = len(contents)
+            removed = 0
+            task_tracker.update_task(task_id, total=total)
+            for idx, c in enumerate(contents, start=1):
+                if idx % 20 == 0 or idx == total:
+                    task_tracker.update_task(
+                        task_id,
+                        message=f"กำลังตรวจสอบข่าว ({idx}/{total}) - พบข่าวต่างประเทศ {removed} รายการ",
+                        current=idx,
+                        total=total,
+                    )
+                if is_foreign_only_news(c.url or "", c.title or "", c.text or ""):
+                    await session.delete(c)
+                    removed += 1
+            await session.commit()
+
+            # Rebuild DailyIndex cleanly if any foreign news was removed
+            if removed > 0:
+                await session.execute(delete(DailyIndex))
+                await session.commit()
+                await calculate_daily_indices(session)
+
+            task_tracker.finish_task(
+                task_id,
+                f"ล้างข่าวต่างประเทศสำเร็จ: ลบออก {removed} จาก {total} รายการ และคำนวณดัชนีใหม่แล้ว",
+                status="completed",
+            )
+    except Exception as e:
+        task_tracker.finish_task(task_id, f"ล้างข่าวต่างประเทศล้มเหลว: {e}", status="failed")
+        print(f"Background purge foreign error: {e}")
+
+
+@router.post("/admin/purge-foreign")
+async def trigger_purge_foreign_news(
+    background_tasks: BackgroundTasks,
+    session: AsyncSession = Depends(get_db),
+    user: UserContext = Depends(require_admin),
+):
+    """Scans existing contents, removes purely foreign news, and rebuilds DailyIndex."""
+    background_tasks.add_task(_bg_purge_foreign_news)
+    await record_audit_log(
+        session,
+        user,
+        "content.purge_foreign",
+        "contents",
+        "global",
+        summary="สั่งตรวจสอบและล้างข่าวต่างประเทศที่ค้างอยู่ในฐานข้อมูล พร้อมคำนวณดัชนีใหม่",
+    )
+    return {
+        "status": "started",
+        "message": "เริ่มตรวจสอบและล้างข่าวต่างประเทศในพื้นหลังแล้ว กรุณาติดตามสถานะที่แถบด้านบน",
     }
