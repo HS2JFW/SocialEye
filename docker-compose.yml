@@ -61,7 +61,7 @@ services:
       - LITELLM_EMBEDDING_MODEL=${LITELLM_EMBEDDING_MODEL:-embeded}
       - ALLOWED_ORIGINS=*
       - APP_ENV=${APP_ENV:-production}
-      - AUTH_ENABLED=${AUTH_ENABLED:-true}
+      - AUTH_ENABLED=${AUTH_ENABLED:-false}
       - OIDC_ISSUER=${OIDC_ISSUER:-https://auth.addpay.in.th/application/o/socialeye/}
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-socialeye-web}
       - OIDC_JWKS_URL=${OIDC_JWKS_URL:-}

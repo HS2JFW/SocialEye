@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: str = "*"
 
     # Authentik OIDC & RBAC
-    AUTH_ENABLED: bool = True
+    AUTH_ENABLED: bool = False
     OIDC_ISSUER: str = "https://auth.addpay.in.th/application/o/socialeye/"
     OIDC_CLIENT_ID: str = "socialeye-web"
     OIDC_JWKS_URL: str = ""
@@ -37,8 +37,6 @@ class Settings(BaseSettings):
 
     @property
     def is_auth_enforced(self) -> bool:
-        if self.APP_ENV.lower() == "production":
-            return True
         return self.AUTH_ENABLED
 
     class Config:
