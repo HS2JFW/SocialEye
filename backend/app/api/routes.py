@@ -14,7 +14,8 @@ from app.analyzer.alerts import check_for_alerts
 from app.ingest.rss import run_ingestion_pipeline
 from app.ingest.foreign_filter import is_foreign_only_news
 from app.analyzer.scoring import evaluate_content_with_llm
-from app.ingest.scheduler import reschedule_ingest_job
+from app.ingest.scheduler import reschedule_ingest_job, reschedule_google_trends_job
+from app.ingest.google_trends import run_google_trends_sync, get_google_trends_dashboard
 from app.settings_service import (
     get_all_settings,
     get_setting_value,
@@ -900,6 +901,11 @@ async def update_admin_settings(
             reschedule_ingest_job(int(updates["ingest_interval_minutes"]))
         except Exception:
             pass
+    if "google_trends_interval_hours" in updates:
+        try:
+            reschedule_google_trends_job(int(updates["google_trends_interval_hours"]))
+        except Exception:
+            pass
     await record_audit_log(
         session, user, "settings.update", "system_settings", "global",
         summary=f"อัปเดตการตั้งค่าระบบ ({', '.join(list(updates.keys())[:5])})",
@@ -1207,3 +1213,40 @@ async def export_audit_logs_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="socialeye_audit_logs.csv"'},
     )
+
+
+@router.get("/trends/dashboard")
+async def get_trends_dashboard(
+    days: int = Query(30, ge=7, le=90),
+    session: AsyncSession = Depends(get_db),
+    _: UserContext = Depends(require_viewer),
+):
+    """Returns Google Trends 5-dimension Search Interest (0-100) and Thailand Trending Topics."""
+    return await get_google_trends_dashboard(session, days=days)
+
+
+async def _bg_run_google_trends():
+    async with AsyncSessionLocal() as session:
+        await run_google_trends_sync(session)
+
+
+@router.post("/trends/sync")
+async def trigger_google_trends_sync(
+    background_tasks: BackgroundTasks,
+    session: AsyncSession = Depends(get_db),
+    user: UserContext = Depends(require_admin),
+):
+    """Triggers Google Trends sync (pytrends keyword interest + Thailand daily trending RSS) in background."""
+    background_tasks.add_task(_bg_run_google_trends)
+    await record_audit_log(
+        session,
+        user,
+        "trends.sync",
+        "google_trends",
+        "global",
+        summary="สั่งซิงค์ข้อมูล Google Trends (5 ด้านคุณธรรม & กระแสค้นหาประเทศไทย)",
+    )
+    return {
+        "status": "started",
+        "message": "เริ่มซิงค์ข้อมูล Google Trends ในพื้นหลังแล้ว กรุณาติดตามสถานะที่แถบด้านบน",
+    }

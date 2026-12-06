@@ -129,6 +129,17 @@ DEFAULT_SETTINGS: Dict[str, Dict[str, Any]] = {
     "line_channel_access_token": {"value": "", "is_secret": True},
     "line_target_id": {"value": "", "is_secret": False},
     "retention_days": {"value": 90, "is_secret": False},
+    "google_trends_interval_hours": {"value": 6, "is_secret": False},
+    "google_trends_keywords": {
+        "value": {
+            "sufficiency": ["เศรษฐกิจพอเพียง", "เกษตรทฤษฎีใหม่", "ประหยัดพลังงาน", "ปลดหนี้"],
+            "discipline": ["วินัยจราจร", "เมาแล้วขับ", "กฎระเบียบ", "ทิ้งขยะ"],
+            "integrity": ["ทุจริต", "คอร์รัปชัน", "รับสินบน", "ป.ป.ช."],
+            "public_mind": ["จิตอาสา", "บริจาคเลือด", "อาสาสมัคร", "ช่วยเหลือผู้ประสบภัย"],
+            "gratitude": ["กตัญญู", "วันแม่", "วันพ่อ", "ดูแลผู้สูงอายุ"],
+        },
+        "is_secret": False,
+    },
 }
 
 

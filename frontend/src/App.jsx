@@ -91,6 +91,14 @@ export default function App() {
   const [netPolFilter, setNetPolFilter] = useState('all');
   const [netLimit, setNetLimit] = useState(35);
 
+  // Google Trends Dashboard States (Separated from 0-5 Moral Index)
+  const [trendsData, setTrendsData] = useState(null);
+  const [loadingTrends, setLoadingTrends] = useState(false);
+  const [trendsDays, setTrendsDays] = useState(30);
+  const [trendsTopicFilter, setTrendsTopicFilter] = useState('moral');
+  const [syncingTrends, setSyncingTrends] = useState(false);
+  const [trendsSyncMsg, setTrendsSyncMsg] = useState('');
+
   // Phase 4: Reports, Connectors & Retention States
   const [reports, setReports] = useState([]);
   const [selectedReportModal, setSelectedReportModal] = useState(null);
@@ -165,12 +173,46 @@ export default function App() {
       const data = await res.json();
       if (wasRunningRef.current && !data.is_running) {
         fetchData();
+        if (activeMainTab === 'trends') fetchTrendsData(trendsDays);
         if (currentUser?.role === 'admin') fetchAdminData();
       }
       wasRunningRef.current = Boolean(data.is_running);
       setSystemStatus(data);
     } catch {
       // Ignore transient network polling errors
+    }
+  };
+
+  const fetchTrendsData = async (daysVal = trendsDays) => {
+    try {
+      setLoadingTrends(true);
+      const res = await authFetch(`/api/trends/dashboard?days=${daysVal}`);
+      if (res.ok) {
+        setTrendsData(await res.json());
+      }
+    } catch (err) {
+      console.error('Trends fetch error:', err);
+    } finally {
+      setLoadingTrends(false);
+    }
+  };
+
+  const handleTriggerTrendsSync = async () => {
+    try {
+      setSyncingTrends(true);
+      setTrendsSyncMsg('');
+      const res = await authFetch('/api/trends/sync', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        setTrendsSyncMsg(data.message || 'เริ่มซิงค์ข้อมูล Google Trends แล้ว');
+        fetchSystemStatus();
+      } else {
+        setTrendsSyncMsg(data.detail || 'ไม่สามารถสั่งซิงค์ Google Trends ได้');
+      }
+    } catch {
+      setTrendsSyncMsg('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    } finally {
+      setSyncingTrends(false);
     }
   };
 
@@ -484,6 +526,11 @@ export default function App() {
     };
     loadNet();
   }, [currentUser, activeMainTab, activeClusterSubtab, netDimFilter, netPolFilter, netLimit]);
+
+  useEffect(() => {
+    if (!currentUser || activeMainTab !== 'trends') return;
+    fetchTrendsData(trendsDays);
+  }, [currentUser, activeMainTab, trendsDays]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -943,6 +990,7 @@ export default function App() {
         { id: 'dashboard', label: 'ภาพรวมดัชนี', desc: 'สถิติและแนวโน้มดัชนีคุณธรรม 5 ด้าน', icon: Activity },
         { id: 'map', label: 'แผนที่ 77 จังหวัด', desc: 'การกระจายตัวของดัชนีรายจังหวัด', icon: Map },
         { id: 'clusters', label: 'ประเด็นร้อน', desc: 'กลุ่มประเด็นสำคัญจากสื่อออนไลน์', icon: Flame },
+        { id: 'trends', label: 'แนวโน้ม Google Trends', desc: 'ความสนใจค้นหา 0-100 และกระแสคำค้นไทย', icon: TrendingUp },
         { id: 'chat', label: 'ถาม-ตอบข้อมูล', desc: 'สืบค้นและวิเคราะห์ข้อมูลเชิงลึก', icon: MessageSquare },
       ]
     },
@@ -2263,6 +2311,344 @@ export default function App() {
         )}
 
         {/* =========================================================================
+            TAB 3.5: GOOGLE TRENDS DASHBOARD (SEPARATED 0-100 SEARCH INTEREST)
+        ========================================================================= */}
+        {activeMainTab === 'trends' && (
+          <div className="space-y-6 animate-fade-in text-left">
+            {/* Separation Disclaimer Banner */}
+            <div className="bg-slate-900 text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center shrink-0 mt-0.5">
+                  <Info className="w-4 h-4 text-slate-300" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold">Google Trends Dashboard (ความสนใจค้นหา 0–100 ในประเทศไทย)</h2>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    ข้อมูลชุดนี้วัดปริมาณความสนใจค้นหาสัมพัทธ์ (Search Interest Index 0–100) บน Google Search (geo=TH) แยกต่างหากจากดัชนีสะท้อนคุณธรรมจากสื่อ (0.00–5.00) โดยไม่นำมาผสมคะแนนกัน
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+                  {[7, 30].map((d) => (
+                    <button
+                      key={d}
+                      onClick={() => setTrendsDays(d)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+                        trendsDays === d ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {d} วัน
+                    </button>
+                  ))}
+                </div>
+                {isAdmin && (
+                  <button
+                    onClick={handleTriggerTrendsSync}
+                    disabled={syncingTrends}
+                    className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold transition flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingTrends ? 'animate-spin' : ''}`} />
+                    <span>{syncingTrends ? 'กำลังสั่งซิงค์...' : 'ซิงค์ Google Trends'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {trendsSyncMsg && (
+              <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 flex items-center justify-between">
+                <span>{trendsSyncMsg}</span>
+                <button onClick={() => setTrendsSyncMsg('')} className="text-slate-400 hover:text-slate-700">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {loadingTrends && !trendsData ? (
+              <div className="bg-white rounded-xl p-12 border border-slate-200 text-center text-sm text-slate-500">
+                กำลังโหลดข้อมูล Google Trends...
+              </div>
+            ) : (
+              <>
+                {/* Meta Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+                  <span>
+                    อัปเดตล่าสุด:{' '}
+                    <strong className="text-slate-700">
+                      {trendsData?.last_synced_at
+                        ? new Date(trendsData.last_synced_at).toLocaleString('th-TH')
+                        : 'ยังไม่มีข้อมูล (กรุณากดซิงค์ Google Trends)'}
+                    </strong>
+                  </span>
+                  <span>ช่วงเวลาที่แสดง: {trendsData?.days || trendsDays} วันล่าสุด (geo=TH)</span>
+                </div>
+
+                {/* 5-Dimension Search Interest Cards (0-100) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  {DIMENSIONS.map((dim) => {
+                    const card = trendsData?.dimension_cards?.[dim.key] || { latest_value: 0, delta_7d: 0, keywords: [] };
+                    const IconComp = DIMENSION_ICONS[dim.key] || Activity;
+                    const delta = Number(card.delta_7d || 0);
+                    return (
+                      <div key={dim.key} className="bg-white rounded-xl p-4 border border-slate-200 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className={`w-7 h-7 rounded-lg ${dim.bg} ${dim.text} flex items-center justify-center`}>
+                              <IconComp className="w-4 h-4" />
+                            </span>
+                            <span className="text-xs font-bold text-slate-900">{dim.name}</span>
+                          </div>
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                              delta > 0
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : delta < 0
+                                  ? 'bg-rose-50 text-rose-700'
+                                  : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {delta > 0 ? `+${delta}` : delta} (7d)
+                          </span>
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-2xl font-black text-slate-900">{Math.round(card.latest_value || 0)}</span>
+                          <span className="text-xs text-slate-400 font-medium">/ 100</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{ width: `${Math.min(100, Math.max(0, card.latest_value || 0))}%`, backgroundColor: dim.color }}
+                          />
+                        </div>
+                        <p className="text-[11px] text-slate-500 line-clamp-2">
+                          คำค้น: {(card.keywords || []).join(', ') || '-'}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* 5-Dimension Multi-Line SVG Timeseries Chart (0-100) */}
+                <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">แนวโน้ม Search Interest รายวัน (0–100)</h3>
+                      <p className="text-xs text-slate-500">เปรียบเทียบระดับความสนใจค้นหาคำที่เกี่ยวข้องกับคุณธรรม 5 ด้านในประเทศไทย</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {DIMENSIONS.map((dim) => (
+                        <div key={dim.key} className="flex items-center gap-1.5 text-xs text-slate-700">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: dim.color }} />
+                          <span>{dim.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {(!trendsData?.timeseries || trendsData.timeseries.length === 0) ? (
+                    <div className="py-10 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                      ยังไม่มีข้อมูลอนุกรมเวลาจาก Google Trends — กดปุ่ม "ซิงค์ Google Trends" เพื่อดึงข้อมูลล่าสุด
+                    </div>
+                  ) : (
+                    (() => {
+                      const series = trendsData.timeseries;
+                      const W = 760;
+                      const H = 220;
+                      const padL = 36;
+                      const padR = 16;
+                      const padT = 14;
+                      const padB = 28;
+                      const innerW = W - padL - padR;
+                      const innerH = H - padT - padB;
+                      const n = series.length;
+                      const xFor = (i) => padL + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+                      const yFor = (val) => padT + innerH - (Math.min(100, Math.max(0, Number(val || 0))) / 100) * innerH;
+                      return (
+                        <div className="w-full overflow-x-auto">
+                          <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[540px] h-56">
+                            {[0, 25, 50, 75, 100].map((tick) => {
+                              const y = yFor(tick);
+                              return (
+                                <g key={tick}>
+                                  <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                                  <text x={padL - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#64748b">
+                                    {tick}
+                                  </text>
+                                </g>
+                              );
+                            })}
+                            {DIMENSIONS.map((dim) => {
+                              const pts = series.map((row, idx) => `${xFor(idx)},${yFor(row[dim.key])}`).join(' ');
+                              return (
+                                <polyline
+                                  key={dim.key}
+                                  fill="none"
+                                  stroke={dim.color}
+                                  strokeWidth="2.2"
+                                  strokeLinejoin="round"
+                                  strokeLinecap="round"
+                                  points={pts}
+                                />
+                              );
+                            })}
+                            {series.map((row, idx) => {
+                              const step = Math.max(1, Math.ceil(series.length / 7));
+                              if (idx % step !== 0 && idx !== series.length - 1) return null;
+                              return (
+                                <text
+                                  key={row.date}
+                                  x={xFor(idx)}
+                                  y={H - 6}
+                                  textAnchor="middle"
+                                  fontSize="10"
+                                  fill="#64748b"
+                                >
+                                  {row.date.slice(5)}
+                                </text>
+                              );
+                            })}
+                          </svg>
+                        </div>
+                      );
+                    })()
+                  )}
+                </div>
+
+                {/* Bottom 2-Column Grid: Regional Interest & Thailand Trending Topics */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Left: Regional Interest */}
+                  <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">จังหวัดที่มีความสนใจค้นหาสูงสุด (Regional Interest)</h3>
+                      <p className="text-xs text-slate-500">ระดับความสนใจรายจังหวัด (0–100) จาก Google Trends ประเทศไทย</p>
+                    </div>
+                    {(!trendsData?.regions || trendsData.regions.length === 0) ? (
+                      <div className="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                        ยังไม่มีข้อมูลระดับจังหวัด
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto pr-1">
+                        {trendsData.regions.slice(0, 20).map((reg, idx) => {
+                          const dimObj = DIMENSIONS.find((d) => d.key === reg.dimension);
+                          return (
+                            <div key={`${reg.province_th}-${reg.dimension}-${idx}`} className="py-2.5 flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-5 text-[11px] font-bold text-slate-400 text-right">{idx + 1}</span>
+                                <span className="text-xs font-semibold text-slate-800 truncate">{reg.province_th}</span>
+                                {dimObj && (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${dimObj.bg} ${dimObj.text}`}>
+                                    {dimObj.name}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0 w-32">
+                                <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full"
+                                    style={{ width: `${Math.min(100, reg.interest_value || 0)}%`, backgroundColor: dimObj?.color || '#0f172a' }}
+                                  />
+                                </div>
+                                <span className="text-xs font-bold text-slate-900 w-7 text-right">{Math.round(reg.interest_value || 0)}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right: Thailand Daily Trending Topics */}
+                  <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">กระแสคำค้นมาแรงประเทศไทย (Trending RSS)</h3>
+                        <p className="text-xs text-slate-500">คัดกรองประเด็นที่เชื่อมโยงกับคุณธรรม 5 ด้าน หรือดูทั้งหมด</p>
+                      </div>
+                      <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 self-start">
+                        <button
+                          onClick={() => setTrendsTopicFilter('moral')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+                            trendsTopicFilter === 'moral' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          เกี่ยวข้องคุณธรรม
+                        </button>
+                        <button
+                          onClick={() => setTrendsTopicFilter('all')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+                            trendsTopicFilter === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          ทั้งหมด
+                        </button>
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const allTopics = trendsData?.trending_topics || [];
+                      const filtered = trendsTopicFilter === 'moral'
+                        ? allTopics.filter((t) => Boolean(t.matched_dimension))
+                        : allTopics;
+                      if (filtered.length === 0) {
+                        return (
+                          <div className="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                            {trendsTopicFilter === 'moral'
+                              ? 'ยังไม่พบคำค้นมาแรงที่ตรงกับคุณธรรม 5 ด้าน — ลองสลับดู "ทั้งหมด"'
+                              : 'ยังไม่มีข้อมูลคำค้นมาแรง'}
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto pr-1">
+                          {filtered.map((topic) => {
+                            const dimObj = DIMENSIONS.find((d) => d.key === topic.matched_dimension);
+                            return (
+                              <div key={topic.id} className="py-3 space-y-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-bold text-slate-900">{topic.title}</span>
+                                    {dimObj ? (
+                                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${dimObj.bg} ${dimObj.text}`}>
+                                        {dimObj.name}
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-500">
+                                        กระแสทั่วไป
+                                      </span>
+                                    )}
+                                  </div>
+                                  {topic.approx_traffic && (
+                                    <span className="text-[11px] font-semibold text-slate-600 shrink-0">{topic.approx_traffic}</span>
+                                  )}
+                                </div>
+                                {topic.news_title && (
+                                  <p className="text-[11px] text-slate-500 line-clamp-2">{topic.news_title}</p>
+                                )}
+                                {(topic.news_url || topic.link) && (
+                                  <a
+                                    href={topic.news_url || topic.link}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-slate-900 hover:underline"
+                                  >
+                                    <span>เปิดดูข่าว/เทรนด์</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* =========================================================================
             TAB 4: MORAL CHAT AGENT (PHASE 3)
         ========================================================================= */}
         {activeMainTab === 'chat' && (
@@ -3202,6 +3588,49 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+
+                {/* Google Trends 5-Dimension Keywords Config */}
+                <form onSubmit={handleSaveSettings} className="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+                  <div className="border-b border-slate-100 pb-3">
+                    <h3 className="text-sm font-bold text-slate-900">คำค้น Google Trends แยกตามคุณธรรม 5 ด้าน (Keywords)</h3>
+                    <p className="text-xs text-slate-500">ระบุคำค้นภาษาไทยคั่นด้วยเครื่องหมายจุลภาค (,) สูงสุด 5 คำต่อมิติ เพื่อใช้วัด Search Interest (geo=TH)</p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {DIMENSIONS.map((dim) => {
+                      const currentList = sysSettings.google_trends_keywords?.[dim.key] || [];
+                      return (
+                        <div key={dim.key} className="space-y-1">
+                          <label className="block text-xs font-semibold text-slate-700">{dim.name} ({dim.key})</label>
+                          <input
+                            type="text"
+                            value={Array.isArray(currentList) ? currentList.join(', ') : String(currentList || '')}
+                            onChange={(e) => {
+                              const parsed = e.target.value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 5);
+                              setSysSettings({
+                                ...sysSettings,
+                                google_trends_keywords: {
+                                  ...(sysSettings.google_trends_keywords || {}),
+                                  [dim.key]: parsed,
+                                },
+                              });
+                            }}
+                            placeholder="เช่น พอเพียง, เกษตรทฤษฎีใหม่, ประหยัด, หนี้ครัวเรือน"
+                            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="pt-2 flex items-center gap-3 border-t border-slate-100">
+                    <button
+                      type="submit"
+                      disabled={savingSettings}
+                      className="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+                    >
+                      {savingSettings ? 'กำลังบันทึก...' : 'บันทึกคำค้น Google Trends'}
+                    </button>
+                  </div>
+                </form>
               </div>
             )}
 
@@ -3653,6 +4082,19 @@ export default function App() {
                       onChange={(e) => setSysSettings({ ...sysSettings, daily_budget_thb: Number(e.target.value) })}
                       className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900"
                     />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">รอบเวลาซิงค์ Google Trends (ชั่วโมง)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="168"
+                      value={sysSettings.google_trends_interval_hours ?? 6}
+                      onChange={(e) => setSysSettings({ ...sysSettings, google_trends_interval_hours: Number(e.target.value) })}
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    />
+                    <span className="text-[11px] text-slate-400 block">ค่าแนะนำ 6 ชั่วโมง (1–168 ชั่วโมง)</span>
                   </div>
                 </div>
 
@@ -4447,6 +4889,25 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                onClick={() => { setActiveMainTab('trends'); setMobileMenuOpen(false); }}
+                className={`p-4 rounded-2xl border flex flex-col items-center text-center gap-2 transition ${
+                  activeMainTab === 'trends'
+                    ? 'bg-slate-900 border-slate-900 text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                  activeMainTab === 'trends' ? 'bg-slate-800 text-white' : 'bg-slate-200 text-slate-700'
+                }`}>
+                  <TrendingUp className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-xs font-black block">Google Trends</span>
+                  <span className="text-[10px] opacity-70">Search Interest 0–100</span>
+                </div>
+              </button>
+
               <button
                 onClick={() => { setActiveMainTab('quality'); setMobileMenuOpen(false); }}
                 className={`p-4 rounded-2xl border flex flex-col items-center text-center gap-2 transition ${

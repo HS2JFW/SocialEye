@@ -171,3 +171,34 @@ class AuditLog(Base):
     summary = Column(Text, nullable=True)
     details = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class GoogleTrendPoint(Base):
+    __tablename__ = "google_trend_points"
+
+    id = Column(Integer, primary_key=True, index=True)
+    date = Column(String(10), index=True, nullable=False)
+    dimension = Column(String(50), index=True, nullable=False)
+    keyword = Column(String(150), nullable=False)
+    interest_score = Column(Float, nullable=False) # 0.0 to 100.0
+    province = Column(String(100), default="ระดับประเทศ", index=True)
+    fetched_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        Index("idx_gtrend_date_dim_prov", "date", "dimension", "province"),
+    )
+
+
+class GoogleTrendTopic(Base):
+    __tablename__ = "google_trend_topics"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(255), index=True, nullable=False)
+    traffic = Column(String(50), nullable=True)
+    traffic_num = Column(Integer, default=0)
+    dimension = Column(String(50), nullable=True, index=True) # sufficiency | discipline | integrity | public_mind | gratitude | general
+    moral_relevance = Column(String(255), nullable=True)
+    related_news_title = Column(String(512), nullable=True)
+    related_news_url = Column(String(1024), nullable=True)
+    published_at = Column(DateTime, default=datetime.utcnow, index=True)
+    fetched_at = Column(DateTime, default=datetime.utcnow)

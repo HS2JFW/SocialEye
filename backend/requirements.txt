@@ -13,3 +13,4 @@ python-multipart>=0.0.12
 neo4j>=5.15.0
 numpy>=1.26.0
 PyJWT[crypto]>=2.9.0
+pytrends>=4.9.2

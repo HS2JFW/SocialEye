@@ -59,3 +59,13 @@ _Avoid_: Activity Feed, History Log
 **System Task**:
 A tracked background operation (such as RSS ingestion, re-evaluation, report generation, or PDPA retention) reporting live progress and completion status to the interface.
 _Avoid_: Background Job, Worker Process
+
+### Search Trends
+
+**Search Interest Index**:
+A normalized 0–100 Google Trends metric measuring relative public search volume in Thailand for moral keywords, stored separately from the 0.00–5.00 media reflection index.
+_Avoid_: Trend Score, Popularity Rating
+
+**Trending Topic**:
+A daily high-volume search query in Thailand captured from Google Trends and classified for relevance to the five moral dimensions.
+_Avoid_: Hot Search, Viral Keyword
