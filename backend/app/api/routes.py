@@ -214,6 +214,7 @@ async def get_provinces_ranking(
 async def get_content_feed(
     limit: int = 30,
     offset: int = 0,
+    province: Optional[str] = None,
     session: AsyncSession = Depends(get_db),
     _: UserContext = Depends(require_viewer),
 ):
@@ -222,10 +223,22 @@ async def get_content_feed(
         select(Content, Evaluation)
         .join(Evaluation, Content.id == Evaluation.content_id)
         .order_by(desc(Content.published_at))
-        .offset(offset)
-        .limit(limit)
     )
+    if not province:
+        stmt = stmt.offset(offset).limit(limit)
     rows = (await session.execute(stmt)).all()
+
+    if province:
+        target_prov = province.strip()
+        rows = [
+            (c, ev) for (c, ev) in rows
+            if ev.province == target_prov or (isinstance(ev.provinces, list) and target_prov in ev.provinces)
+        ]
+        total_matched = len(rows)
+        rows = rows[offset:offset + limit]
+    else:
+        total_matched = None
+
     items = []
 
     for content, evaluation in rows:
@@ -261,7 +274,10 @@ async def get_content_feed(
             }
         })
 
-    return {"feed": items}
+    result = {"feed": items}
+    if total_matched is not None:
+        result["total_matched"] = total_matched
+    return result
 
 @router.post("/content/{evaluation_id}/label")
 async def review_content_label(

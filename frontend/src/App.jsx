@@ -81,6 +81,9 @@ export default function App() {
   const [selectedRegion, setSelectedRegion] = useState('ทั้งหมด');
   const [selectedMapDim, setSelectedMapDim] = useState('overall');
   const [selectedMapProvince, setSelectedMapProvince] = useState(null);
+  const [provinceNews, setProvinceNews] = useState([]);
+  const [provinceNewsTotal, setProvinceNewsTotal] = useState(0);
+  const [loadingProvinceNews, setLoadingProvinceNews] = useState(false);
   const [selectedProvinceModal, setSelectedProvinceModal] = useState(null);
   const [clusters, setClusters] = useState([]);
   const [graphOverview, setGraphOverview] = useState(null);
@@ -505,6 +508,32 @@ export default function App() {
     };
     initAuth();
   }, []);
+
+  useEffect(() => {
+    if (!currentUser || !selectedMapProvince?.province) {
+      setProvinceNews([]);
+      setProvinceNewsTotal(0);
+      return;
+    }
+    let cancelled = false;
+    const loadProvinceNews = async () => {
+      try {
+        setLoadingProvinceNews(true);
+        const res = await authFetch(`/api/feed?province=${encodeURIComponent(selectedMapProvince.province)}&limit=20`);
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setProvinceNews(data.feed || []);
+          setProvinceNewsTotal(data.total_matched ?? (data.feed || []).length);
+        }
+      } catch (err) {
+        console.error('Province news fetch error:', err);
+      } finally {
+        if (!cancelled) setLoadingProvinceNews(false);
+      }
+    };
+    loadProvinceNews();
+    return () => { cancelled = true; };
+  }, [currentUser, selectedMapProvince?.province]);
 
   useEffect(() => {
     if (!currentUser || activeMainTab !== 'clusters' || activeClusterSubtab !== 'network') return;
@@ -1991,36 +2020,37 @@ export default function App() {
                           <Newspaper className="w-3.5 h-3.5 text-blue-600" />
                           ข่าวยืนยันในพื้นที่ ({selectedMapProvince.province})
                         </span>
-                        <span className="text-[11px] text-slate-400">
-                          {feed.filter(f => f.evaluation?.provinces?.includes(selectedMapProvince.province) || f.evaluation?.province === selectedMapProvince.province).length} รายการ
+                        <span className="text-[11px] text-slate-500 font-semibold">
+                          {loadingProvinceNews ? 'กำลังโหลด...' : `${selectedMapProvince.total_items || provinceNewsTotal} รายการ`}
                         </span>
                       </div>
 
-                      <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                        {feed.filter(f => f.evaluation?.provinces?.includes(selectedMapProvince.province) || f.evaluation?.province === selectedMapProvince.province).length === 0 ? (
+                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        {loadingProvinceNews ? (
+                          <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-400 text-center">
+                            กำลังดึงรายการข่าวของจังหวัด{selectedMapProvince.province}...
+                          </div>
+                        ) : provinceNews.length === 0 ? (
                           <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-400 text-center">
                             ยังไม่มีข่าวยืนยันที่ระบุพิกัดจังหวัดนี้โดยตรง (ระบบใช้ค่าเกณฑ์กลาง 2.50)
                           </div>
                         ) : (
-                          feed
-                            .filter(f => f.evaluation?.provinces?.includes(selectedMapProvince.province) || f.evaluation?.province === selectedMapProvince.province)
-                            .slice(0, 3)
-                            .map((item) => (
-                              <div key={item.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-200 transition text-xs space-y-1">
-                                <a 
-                                  href={item.url} 
-                                  target="_blank" 
-                                  rel="noreferrer"
-                                  className="font-bold text-slate-800 hover:text-blue-600 line-clamp-1 block"
-                                >
-                                  {item.title}
-                                </a>
-                                <div className="flex items-center justify-between text-[10px] text-slate-400">
-                                  <span>{item.source}</span>
-                                  <span>{item.published_at ? new Date(item.published_at).toLocaleDateString('th-TH') : ''}</span>
-                                </div>
+                          provinceNews.map((item) => (
+                            <div key={item.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-200 transition text-xs space-y-1">
+                              <a 
+                                href={item.url} 
+                                target="_blank" 
+                                rel="noreferrer"
+                                className="font-bold text-slate-800 hover:text-blue-600 line-clamp-2 block"
+                              >
+                                {item.title}
+                              </a>
+                              <div className="flex items-center justify-between text-[10px] text-slate-400">
+                                <span>{item.source}</span>
+                                <span>{item.published_at ? new Date(item.published_at).toLocaleDateString('th-TH') : ''}</span>
                               </div>
-                            ))
+                            </div>
+                          ))
                         )}
                       </div>
                     </div>
