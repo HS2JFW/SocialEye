@@ -88,32 +88,27 @@ async def get_indices_overview(
 ):
     """Returns the 5 moral index cards (0.00 to 5.00), sample counts, and 7-day trend."""
     overview = []
-    today_str = date.today().isoformat()
-    yesterday_str = (date.today() - timedelta(days=1)).isoformat()
 
     for dim_key, dim_name in DIMENSIONS:
-        # Today score
-        q_today = select(DailyIndex).where(
-            and_(
-                DailyIndex.dimension == dim_key,
-                DailyIndex.province == "ระดับประเทศ",
-                DailyIndex.date == today_str
+        # Latest 2 available DailyIndex rows (avoids resetting to 2.50 at midnight before next ingest)
+        q_latest = (
+            select(DailyIndex)
+            .where(
+                and_(
+                    DailyIndex.dimension == dim_key,
+                    DailyIndex.province == "ระดับประเทศ",
+                )
             )
+            .order_by(desc(DailyIndex.date))
+            .limit(2)
         )
-        today_row = (await session.execute(q_today)).scalar_one_or_none()
-        current_score = today_row.score_0_to_5 if today_row else 2.50
-        sample_count = today_row.sample_count if today_row else 0
+        latest_rows = (await session.execute(q_latest)).scalars().all()
+        latest_row = latest_rows[0] if len(latest_rows) >= 1 else None
+        prev_row = latest_rows[1] if len(latest_rows) >= 2 else None
 
-        # Yesterday score
-        q_yest = select(DailyIndex).where(
-            and_(
-                DailyIndex.dimension == dim_key,
-                DailyIndex.province == "ระดับประเทศ",
-                DailyIndex.date == yesterday_str
-            )
-        )
-        yest_row = (await session.execute(q_yest)).scalar_one_or_none()
-        prev_score = yest_row.score_0_to_5 if yest_row else 2.50
+        current_score = latest_row.score_0_to_5 if latest_row else 2.50
+        sample_count = latest_row.sample_count if latest_row else 0
+        prev_score = prev_row.score_0_to_5 if prev_row else 2.50
         delta = round(current_score - prev_score, 2)
 
         # Status categorization
