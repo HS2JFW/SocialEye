@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['IBM Plex Sans Thai', 'Sarabun', 'sans-serif'],
+        sans: ['Prompt', 'Noto Sans Thai', 'Inter', 'sans-serif'],
       }
     },
   },

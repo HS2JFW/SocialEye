@@ -1078,27 +1078,27 @@ export default function App() {
   const activeNavMeta = navGroups.flatMap(g => g.items).find(i => i.id === activeMainTab) || navGroups[0].items[0];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans flex">
+    <div className="min-h-screen bg-[#eef2f6] text-[#1e293b] font-sans flex">
 
-      {/* Desktop Collapsible Left Sidebar */}
-      <aside className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-white border-r border-slate-200 transition-all duration-200 z-30 ${sidebarCollapsed ? 'w-[68px]' : 'w-60'}`}>
+      {/* Desktop Collapsible Left Sidebar (Moral Center Theme) */}
+      <aside className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-[#121e36] border-r border-[#1d2c4e] transition-all duration-200 z-30 ${sidebarCollapsed ? 'w-[72px]' : 'w-60'}`}>
         {/* Sidebar Header / Brand */}
-        <div className="h-16 px-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div className="h-16 px-3.5 border-b border-[#1d2c4e] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#d55e5e] to-[#1e40af] flex items-center justify-center text-white shrink-0 shadow-md">
               <Eye className="w-4 h-4" />
             </div>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <span className="text-sm font-bold tracking-tight text-slate-900 block truncate">SocialEye</span>
-                <span className="text-[10px] text-slate-400 block truncate">ดัชนีคุณธรรม 5 ด้าน</span>
+                <span className="text-sm font-bold tracking-tight text-white block truncate">SocialEye</span>
+                <span className="text-[10px] text-[#94a3b8] block truncate">ศูนย์คุณธรรม Dashboard</span>
               </div>
             )}
           </div>
           <button
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
             title={sidebarCollapsed ? 'ขยายแถบเมนู' : 'ย่อแถบเมนู'}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
+            className="p-1.5 rounded-md text-[#94a3b8] hover:text-white hover:bg-[#1d2c4e] transition shrink-0"
           >
             {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
           </button>
@@ -1109,7 +1109,7 @@ export default function App() {
           {navGroups.map((group) => (
             <div key={group.title} className="space-y-1">
               {!sidebarCollapsed && (
-                <div className="px-2.5 pb-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                <div className="px-2.5 pb-1 text-[10px] font-semibold text-[#64748b] uppercase tracking-wider">
                   {group.title}
                 </div>
               )}
@@ -1121,13 +1121,16 @@ export default function App() {
                     key={item.id}
                     onClick={() => setActiveMainTab(item.id)}
                     title={sidebarCollapsed ? item.label : undefined}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] transition ${
+                    className={`relative w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] transition ${
                       isActive
-                        ? 'bg-slate-900 text-white font-semibold shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium'
+                        ? 'bg-[#1d2c4e] text-white font-semibold'
+                        : 'text-[#94a3b8] hover:text-white hover:bg-[#1d2c4e]/60 font-medium'
                     } ${sidebarCollapsed ? 'justify-center' : ''}`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                    {isActive && (
+                      <span className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r bg-[#3b82f6]" />
+                    )}
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#94a3b8]'}`} />
                     {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </button>
                 );
@@ -1138,17 +1141,17 @@ export default function App() {
 
         {/* Sidebar Footer: User Profile & Logout */}
         {currentUser && (
-          <div className="p-3 border-t border-slate-200 bg-slate-50/70 shrink-0">
+          <div className="p-3 border-t border-[#1d2c4e] bg-[#0f182c] shrink-0">
             {sidebarCollapsed ? (
               <div className="flex flex-col items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold" title={`${currentUser.name} (${roleBadge.label})`}>
+                <div className="w-8 h-8 rounded-full bg-[#1d2c4e] border border-[#3b82f6]/40 text-white flex items-center justify-center text-xs font-bold" title={`${currentUser.name} (${roleBadge.label})`}>
                   {(currentUser.name || 'U').charAt(0).toUpperCase()}
                 </div>
                 {authEnabled && (
                   <button
                     onClick={logout}
                     title="ออกจากระบบ"
-                    className="p-1.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
+                    className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#d55e5e] hover:bg-[#1d2c4e] transition"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
@@ -1157,11 +1160,11 @@ export default function App() {
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#1d2c4e] border border-[#3b82f6]/40 text-white flex items-center justify-center text-xs font-bold shrink-0">
                     {(currentUser.name || 'U').charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 truncate">{currentUser.name}</div>
+                    <div className="text-xs font-semibold text-white truncate">{currentUser.name}</div>
                     <span className={`inline-block px-1.5 py-0.2 rounded text-[10px] font-semibold border ${roleBadge.cls}`}>
                       {roleBadge.label}
                     </span>
@@ -1171,7 +1174,7 @@ export default function App() {
                   <button
                     onClick={logout}
                     title="ออกจากระบบ"
-                    className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
+                    className="p-1.5 rounded-md text-[#94a3b8] hover:text-[#d55e5e] hover:bg-[#1d2c4e] transition shrink-0"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
@@ -1186,20 +1189,20 @@ export default function App() {
       <div className="flex-1 min-w-0 flex flex-col pb-24 md:pb-14">
 
         {/* Clean Top Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur border-b border-[#e2e8f0] px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
             {/* Mobile Brand */}
             <div className="md:hidden flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#d55e5e] to-[#1e40af] flex items-center justify-center text-white shrink-0">
                 <Eye className="w-4 h-4" />
               </div>
-              <span className="text-sm font-bold text-slate-900">SocialEye</span>
+              <span className="text-sm font-bold text-[#1e293b]">SocialEye</span>
             </div>
 
             {/* Desktop Current Section Title */}
             <div className="hidden md:block min-w-0">
-              <h1 className="text-base font-bold text-slate-900 truncate">{activeNavMeta.label}</h1>
-              <p className="text-xs text-slate-500 truncate">{activeNavMeta.desc}</p>
+              <h1 className="text-base font-bold text-[#1e293b] truncate">{activeNavMeta.label}</h1>
+              <p className="text-xs text-[#64748b] truncate">{activeNavMeta.desc}</p>
             </div>
           </div>
 
@@ -1232,7 +1235,7 @@ export default function App() {
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
                   ingesting
                     ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                    : 'bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white'
+                    : 'bg-[#1a60cc] hover:bg-[#154fa8] active:scale-[0.99] text-white shadow-xs'
                 }`}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${ingesting ? 'animate-spin' : ''}`} />
