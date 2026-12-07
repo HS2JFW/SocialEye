@@ -163,7 +163,7 @@ async def answer_moral_chat(
         "model": llm_cfg["model"],
         "messages": llm_messages,
         "temperature": 0.2,
-        "max_tokens": 1200
+        "max_tokens": 4096
     }
 
     url = f"{llm_cfg['endpoint']}/chat/completions"
@@ -174,7 +174,24 @@ async def answer_moral_chat(
             resp = await client.post(url, headers=headers, json=body)
             resp.raise_for_status()
             data = resp.json()
-            reply = data["choices"][0]["message"]["content"]
+            choice = data["choices"][0]
+            reply = choice["message"]["content"] or ""
+
+            # Auto-continue once if truncated by token limit
+            if choice.get("finish_reason") == "length" and reply.strip():
+                cont_body = {
+                    **body,
+                    "messages": llm_messages + [
+                        {"role": "assistant", "content": reply},
+                        {"role": "user", "content": "กรุณาเขียนต่อจากข้อความล่าสุดให้จบสมบูรณ์ (ไม่ต้องทวนซ้ำ)"},
+                    ],
+                }
+                cont_resp = await client.post(url, headers=headers, json=cont_body)
+                if cont_resp.status_code == 200:
+                    cont_text = cont_resp.json()["choices"][0]["message"]["content"] or ""
+                    if cont_text:
+                        reply = reply.rstrip() + cont_text
+
             return {
                 "reply": reply,
                 "citations": citations[:4]
