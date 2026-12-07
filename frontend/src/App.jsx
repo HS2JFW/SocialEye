@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import { 
   ShieldCheck, HeartHandshake, Scale, Users, Sparkles, 
   TrendingUp, TrendingDown, Minus, RefreshCw, AlertTriangle, 
@@ -7,7 +9,7 @@ import {
   Award, Database, CheckCircle2, UserCheck, BarChart2, PlusCircle, 
   Trash2, ArrowUpRight, MessageSquare, Map, Layers, Send, Bot, User, Flame,
   Compass, Newspaper, FileText, Printer, Download, UploadCloud, Youtube, MessageCircle, HardDrive, MoreHorizontal,
-  LogIn, LogOut, Lock, PanelLeftClose, PanelLeftOpen, Settings
+  LogIn, LogOut, Lock, PanelLeftClose, PanelLeftOpen, Settings, Copy, Check, RotateCcw
 } from 'lucide-react';
 import ThailandSvgMap from './components/ThailandSvgMap';
 import MoralNetworkGraph from './components/MoralNetworkGraph';
@@ -130,7 +132,42 @@ export default function App() {
   ]);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
+  const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
   const chatBottomRef = useRef(null);
+
+  const renderSafeHtml = (rawText) => {
+    const html = marked.parse(rawText || '', { breaks: true, gfm: true });
+    return DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: [
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr',
+        'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 's',
+        'blockquote', 'code', 'pre', 'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+        'div', 'span'
+      ],
+      ALLOWED_ATTR: ['href', 'target', 'rel', 'class']
+    });
+  };
+
+  const handleCopyMessage = async (text, idx) => {
+    try {
+      await navigator.clipboard.writeText(text || '');
+      setCopiedMsgIdx(idx);
+      setTimeout(() => setCopiedMsgIdx(null), 1800);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
+
+  const handleNewChat = () => {
+    setChatMessages([
+      {
+        role: 'assistant',
+        content: 'สวัสดีครับ ผมคือ **SocialEye Moral Intelligence Assistant** ผู้ช่วย AI วิเคราะห์ดัชนีคุณธรรม 5 ด้านของประเทศไทย สามารถสอบถามข้อมูลดัชนีคุณธรรม แนวโน้มรายสัปดาห์ สถานการณ์รายจังหวัด หรือประเด็นตรวจสอบทุจริตและจิตอาสาได้เลยครับ',
+        citations: []
+      }
+    ]);
+    setChatInput('');
+  };
 
   // UI States
   const [loading, setLoading] = useState(true);
@@ -2679,151 +2716,181 @@ export default function App() {
         )}
 
         {/* =========================================================================
-            TAB 4: MORAL CHAT AGENT (PHASE 3)
+            TAB 4: MORAL CHAT AGENT (GEMINI-STYLE RICH HTML UI)
         ========================================================================= */}
         {activeMainTab === 'chat' && (
-          <div className="max-w-4xl mx-auto space-y-4">
-            
-            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
-                  <Bot className="w-5 h-5" />
+          <div className="flex flex-col h-[calc(100vh-8.5rem)] min-h-[540px] max-w-4xl mx-auto">
+            {/* Minimal Top Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center">
+                  <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">SocialEye Moral Assistant</h3>
-                  <p className="text-xs text-slate-500">ตอบคำถามด้วย RAG + Gemma 4 อ้างอิงฐานข้อมูลคุณธรรมจริง ไม่แต่งเติมข้อมูล</p>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">SocialEye AI Assistant</h3>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Gemma 4 • RAG
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">วิเคราะห์ดัชนีคุณธรรม 5 ด้านจากฐานข้อมูลจริง พร้อมอ้างอิงแหล่งข่าว</p>
                 </div>
               </div>
 
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Gemma 4 • พร้อมใช้งาน
-              </span>
-            </div>
-
-            {/* Prompt Suggestions */}
-            <div className="flex flex-wrap gap-2">
-              {[
-                'สรุปประเด็นด้านสุจริตที่มีการพูดถึงมากที่สุดในสัปดาห์นี้',
-                'จังหวัดใดมีคะแนนด้านจิตอาสาโดดเด่นและเกิดจากเหตุการณ์ใด?',
-                'วิเคราะห์แนวโน้มวินัยจราจรจากข่าวล่าสุด',
-                'เปรียบเทียบภาพรวมคุณธรรม 5 ด้านระดับประเทศ'
-              ].map((prompt, i) => (
+              {chatMessages.length > 1 && (
                 <button
-                  key={i}
                   type="button"
-                  onClick={() => handlePromptClick(prompt)}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 text-xs text-slate-700 hover:text-indigo-600 transition shadow-2xs"
+                  onClick={handleNewChat}
+                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition"
                 >
-                  💡 {prompt}
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>แชทใหม่</span>
                 </button>
-              ))}
+              )}
             </div>
 
-            {/* Chat Box */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col h-[34rem]">
-              <div className="flex-1 p-5 overflow-y-auto space-y-4">
-                {chatMessages.map((msg, idx) => (
-                  <div 
-                    key={idx}
-                    className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                  >
-                    {msg.role === 'assistant' && (
-                      <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-1">
-                        <Bot className="w-4 h-4" />
-                      </div>
-                    )}
+            {/* Full-Height Conversational Stream */}
+            <div className="flex-1 overflow-y-auto py-5 px-1 sm:px-3 space-y-6">
+              {chatMessages.length <= 1 && (
+                <div className="py-4 space-y-4">
+                  <div className="space-y-1">
+                    <h2 className="text-xl font-bold text-slate-900">สวัสดีครับ วันนี้ต้องการวิเคราะห์ข้อมูลคุณธรรมด้านใด?</h2>
+                    <p className="text-xs text-slate-500">เลือกคำถามแนะนำด้านล่าง หรือพิมพ์คำถามเกี่ยวกับจังหวัดและประเด็นคุณธรรมที่สนใจ</p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {[
+                      'สรุปประเด็นด้านสุจริตที่มีการพูดถึงมากที่สุดในสัปดาห์นี้',
+                      'จังหวัดใดมีคะแนนด้านจิตอาสาโดดเด่นและเกิดจากเหตุการณ์ใด?',
+                      'สรุปสถานการณ์ดัชนีคุณธรรม 5 ด้านและประเด็นข่าวเด่นล่าสุดในจังหวัดชลบุรี ให้ฟังหน่อย',
+                      'เปรียบเทียบภาพรวมคุณธรรม 5 ด้านระดับประเทศ'
+                    ].map((prompt, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => handlePromptClick(prompt)}
+                        className="p-3.5 rounded-xl bg-white border border-slate-200 hover:border-slate-400 hover:bg-slate-50 text-left text-xs font-medium text-slate-700 transition flex items-start justify-between gap-2"
+                      >
+                        <span className="leading-relaxed">{prompt}</span>
+                        <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-                    <div className={`max-w-[80%] rounded-2xl p-4 text-xs leading-relaxed ${
-                      msg.role === 'user'
-                        ? 'bg-indigo-600 text-white rounded-br-xs'
-                        : 'bg-slate-50 text-slate-800 border border-slate-200/80 rounded-bl-xs'
-                    }`}>
+              {chatMessages.map((msg, idx) => (
+                <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  {msg.role === 'user' ? (
+                    <div className="max-w-[82%] sm:max-w-[72%] bg-slate-900 text-white rounded-2xl rounded-br-sm px-4 py-3 text-sm leading-relaxed">
                       <p className="whitespace-pre-wrap">{msg.content}</p>
-
-                      {/* Source Citations */}
-                      {msg.citations && msg.citations.length > 0 && (
-                        <div className="mt-3 pt-3 border-t border-slate-200/70 space-y-1">
-                          <span className="text-[10px] font-bold text-slate-500 block uppercase tracking-wider">
-                            แหล่งอ้างอิงจากฐานข้อมูล:
-                          </span>
-                          {msg.citations.map((cite, cIdx) => (
-                            <a
-                              key={cIdx}
-                              href={cite.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="flex items-center justify-between text-[11px] text-blue-600 hover:underline bg-white p-1.5 rounded border border-slate-200"
-                            >
-                              <span className="truncate">[{cite.source}] {cite.title}</span>
-                              <ExternalLink className="w-3 h-3 shrink-0 ml-1 text-slate-400" />
-                            </a>
-                          ))}
-                        </div>
-                      )}
                     </div>
-
-                    {msg.role === 'user' && (
-                      <div className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 mt-1">
-                        <User className="w-4 h-4" />
+                  ) : (
+                    <div className="w-full flex gap-3.5 items-start">
+                      <div className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+                        <Sparkles className="w-3.5 h-3.5" />
                       </div>
-                    )}
-                  </div>
-                ))}
+                      <div className="flex-1 min-w-0 space-y-3">
+                        <div
+                          className="gemini-prose bg-white rounded-xl border border-slate-200/80 px-5 py-4"
+                          dangerouslySetInnerHTML={{ __html: renderSafeHtml(msg.content) }}
+                        />
 
-                {chatLoading && (
-                  <div className="flex gap-3 items-center text-xs text-slate-400 italic">
-                    <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                      <Bot className="w-4 h-4 animate-spin" />
+                        {/* Action Bar & Citations */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMessage(msg.content, idx)}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-slate-900 px-2 py-1 rounded-md hover:bg-slate-100 transition"
+                          >
+                            {copiedMsgIdx === idx ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <span className="text-emerald-700">คัดลอกแล้ว</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>คัดลอกคำตอบ</span>
+                              </>
+                            )}
+                          </button>
+                          {msg.citations && msg.citations.length > 0 && (
+                            <span className="text-[11px] text-slate-400">
+                              อ้างอิง {msg.citations.length} แหล่งข่าวจากฐานข้อมูล
+                            </span>
+                          )}
+                        </div>
+
+                        {msg.citations && msg.citations.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 px-1">
+                            {msg.citations.map((cite, cIdx) => (
+                              <a
+                                key={cIdx}
+                                href={cite.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 max-w-full text-[11px] text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 transition"
+                              >
+                                <span className="font-semibold text-slate-900 shrink-0">[{cite.source}]</span>
+                                <span className="truncate max-w-[240px]">{cite.title}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0 text-slate-400" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <span>AI กำลังค้นคืนข้อมูลคุณธรรมและประมวลผลคำตอบ...</span>
+                  )}
+                </div>
+              ))}
+
+              {chatLoading && (
+                <div className="flex gap-3.5 items-start">
+                  <div className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 animate-pulse" />
                   </div>
-                )}
-                <div ref={chatBottomRef} />
-              </div>
+                  <div className="bg-white rounded-xl border border-slate-200/80 px-5 py-3.5 text-xs text-slate-500 flex items-center gap-2">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-slate-400" />
+                    <span>กำลังสืบค้นฐานข้อมูลคุณธรรมและเรียบเรียงคำตอบ...</span>
+                  </div>
+                </div>
+              )}
+              <div ref={chatBottomRef} />
+            </div>
 
-              {/* Quick Prompts Pills for Mobile & Web */}
-              <div className="px-3 pt-2.5 pb-1 bg-slate-50/70 border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-                {[
-                  "สรุปภาพรวมคุณธรรมระดับประเทศวันนี้",
-                  "จังหวัดไหนมีดัชนีสุจริตสูงสุด",
-                  "ประเด็นตรวจสอบทุจริตล่าสุดมีอะไรบ้าง",
-                  "ข่าวกิจกรรมจิตอาสาเด่นสัปดาห์นี้"
-                ].map((promptText) => (
-                  <button
-                    key={promptText}
-                    type="button"
-                    onClick={() => handlePromptClick(promptText)}
-                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-[11px] whitespace-nowrap border border-slate-200 shadow-2xs transition shrink-0 active:scale-95"
-                  >
-                    💬 {promptText}
-                  </button>
-                ))}
-              </div>
-
-              {/* Chat Input */}
-              <form onSubmit={handleSendChat} className="p-3 flex items-center gap-2 bg-slate-50/70 rounded-b-2xl">
-                <input
-                  type="text"
+            {/* Bottom Floating Gemini-Style Composer */}
+            <div className="pt-2 shrink-0">
+              <form
+                onSubmit={handleSendChat}
+                className="bg-white rounded-2xl border border-slate-300 focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900 p-2 pl-4 flex items-end gap-2 shadow-xs transition"
+              >
+                <textarea
+                  rows={1}
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="พิมพ์คำถามวิเคราะห์คุณธรรมที่ต้องการ..."
-                  className="flex-1 text-xs bg-white border border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      if (chatInput.trim() && !chatLoading) handleSendChat(e);
+                    }
+                  }}
+                  placeholder="ถามเกี่ยวกับดัชนีคุณธรรม, จังหวัด, หรือประเด็นข่าว... (Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"
+                  className="flex-1 text-sm bg-transparent py-2 resize-none max-h-36 focus:outline-none text-slate-900 placeholder:text-slate-400"
                 />
                 <button
                   type="submit"
                   disabled={!chatInput.trim() || chatLoading}
-                  className={`p-3 rounded-xl transition shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center ${
+                  className={`p-2.5 rounded-xl transition shrink-0 flex items-center justify-center ${
                     !chatInput.trim() || chatLoading
-                      ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'bg-slate-900 hover:bg-slate-800 text-white'
                   }`}
                 >
                   <Send className="w-4 h-4" />
                 </button>
               </form>
             </div>
-
           </div>
         )}
 
