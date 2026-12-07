@@ -1288,11 +1288,11 @@ export default function App() {
                   <Info className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                    ดัชนีสะท้อนจากสื่อออนไลน์ (Online Media Reflection Index)
+                  <h2 className="text-xs font-black text-slate-900">
+                    ดัชนีสะท้อนจากสื่อออนไลน์
                   </h2>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    ประมวลผลด้วย AI (Gemma 4 + Dynamic Few-Shot) ร่วมกับ Human-in-the-Loop • เกณฑ์มาตรฐานคุณธรรม 0.00 – 5.00 (สมดุลกลาง = 2.50)
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    เกณฑ์มาตรฐานคุณธรรม 0.00 – 5.00 (สมดุลกลาง = 2.50)
                   </p>
                 </div>
               </div>
@@ -1841,11 +1841,8 @@ export default function App() {
                 <div>
                   <h2 className="text-lg font-black text-slate-900 flex items-center gap-2.5">
                     <Map className="w-6 h-6 text-rose-600" />
-                    แผนที่ความตื่นตัวและสุขภาพคุณธรรม 77 จังหวัด (Thailand Moral Geo Map)
+                    แผนที่ดัชนีคุณธรรม 77 จังหวัด
                   </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    ถอดแบบ Vector Path แผนที่ประเทศไทย 77 จังหวัด • สเกล 0.00 – 5.00 คำนวณถ่วงน้ำหนักตามเหตุการณ์จริง
-                  </p>
                 </div>
 
                 {/* Region Filter Buttons */}
@@ -2252,11 +2249,8 @@ export default function App() {
               <div>
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Flame className="w-5 h-5 text-slate-800" />
-                  ประเด็นร้อนและแผนผังความสัมพันธ์เอนทิตี
+                  ประเด็นร้อนและแผนผังความสัมพันธ์
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  วิเคราะห์กลุ่มประเด็นสำคัญและความเชื่อมโยงระหว่างตัวละคร องค์กร มิติคุณธรรม 5 ด้าน และจังหวัด
-                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -2731,10 +2725,9 @@ export default function App() {
                     <h3 className="text-sm font-bold text-slate-900">SocialEye AI Assistant</h3>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Gemma 4 • RAG
+                      พร้อมใช้งาน
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500">วิเคราะห์ดัชนีคุณธรรม 5 ด้านจากฐานข้อมูลจริง พร้อมอ้างอิงแหล่งข่าว</p>
                 </div>
               </div>
 
@@ -3297,11 +3290,8 @@ export default function App() {
                 <div>
                   <h2 className="text-lg font-black text-slate-900 flex items-center gap-2.5">
                     <FileText className="w-6 h-6 text-purple-600" />
-                    ศูนย์รายงานข้อเสนอแนะเชิงนโยบายและนำเข้าข้อมูล (Policy Reports & Data Hub)
+                    รายงานข้อเสนอแนะเชิงนโยบาย
                   </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    จัดทำร่างรายงานเชิงนโยบายอัตโนมัติด้วย Policy Advisor Agent พร้อมส่งออกเอกสารราชการ (TH Sarabun) และเชื่อมต่อ Wisesight / YouTube / Pantip
-                  </p>
                 </div>
 
                 {/* Top Action Buttons */}
@@ -3436,7 +3426,7 @@ export default function App() {
                               className="px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition flex items-center gap-1 shadow-xs"
                             >
                               <Printer className="w-3.5 h-3.5" />
-                              <span>PDF (Sarabun)</span>
+                              <span>ส่งออก PDF</span>
                             </button>
                           </div>
                         </div>
@@ -3663,7 +3653,7 @@ export default function App() {
                         </div>
                         <div>
                           <h4 className="text-xs font-bold text-slate-900">Pantip Scanner</h4>
-                          <span className="text-[10px] text-slate-400">กระทู้สาธารณะ (Robots.txt Compliant)</span>
+                          <span className="text-[10px] text-slate-400">กระทู้สาธารณะ</span>
                         </div>
                       </div>
                       <p className="text-[11px] text-slate-500">สำรวจกระทู้สาธารณะด้านจิตอาสา วินัย และความโปร่งใส</p>
@@ -3689,8 +3679,8 @@ export default function App() {
                 {/* Google Trends 5-Dimension Keywords Config */}
                 <form onSubmit={handleSaveSettings} className="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
                   <div className="border-b border-slate-100 pb-3">
-                    <h3 className="text-sm font-bold text-slate-900">คำค้น Google Trends แยกตามคุณธรรม 5 ด้าน (Keywords)</h3>
-                    <p className="text-xs text-slate-500">ระบุคำค้นภาษาไทยคั่นด้วยเครื่องหมายจุลภาค (,) สูงสุด 5 คำต่อมิติ เพื่อใช้วัด Search Interest (geo=TH)</p>
+                    <h3 className="text-sm font-bold text-slate-900">คำค้น Google Trends แยกตามคุณธรรม 5 ด้าน</h3>
+                    <p className="text-xs text-slate-500">คั่นด้วยเครื่องหมายจุลภาค (,) สูงสุด 5 คำต่อมิติ</p>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {DIMENSIONS.map((dim) => {
@@ -3736,8 +3726,8 @@ export default function App() {
               <>
               <form onSubmit={handleSaveSettings} className="bg-white rounded-xl p-6 border border-slate-200 space-y-5 text-left">
                 <div className="border-b border-slate-100 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900">การตั้งค่า AI Model และ API Gateway (OpenAI / LiteLLM Compatible)</h3>
-                  <p className="text-xs text-slate-500">ปรับเปลี่ยน Endpoint, API Key และชื่อโมเดล มีผลทันทีกับระบบให้คะแนน, ถาม-ตอบ และร่างรายงานโดยไม่ต้อง Restart</p>
+                  <h3 className="text-sm font-bold text-slate-900">การตั้งค่า AI Model และ API Gateway</h3>
+                  <p className="text-xs text-slate-500">มีผลทันทีกับระบบให้คะแนน ถาม-ตอบ และร่างรายงาน</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -3762,7 +3752,7 @@ export default function App() {
                       placeholder="sk-..."
                       className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900"
                     />
-                    <span className="text-[11px] text-slate-400 block">ค่าเดิมจะแสดงเป็น •••••••• (เว้นไว้หากไม่ต้องการเปลี่ยน)</span>
+                    <span className="text-[11px] text-slate-400 block">เว้นไว้หากไม่ต้องการเปลี่ยน</span>
                   </div>
 
                   <div className="space-y-1.5">
@@ -4140,8 +4130,8 @@ export default function App() {
             {activeSettingsTab === 'ingestion' && (
               <form onSubmit={handleSaveSettings} className="bg-white rounded-xl p-6 border border-slate-200 space-y-5">
                 <div className="border-b border-slate-100 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900">รอบเวลาการดึงข้อมูลและเพดานงบประมาณ LLM</h3>
-                  <p className="text-xs text-slate-500">ปรับความถี่ของ Background Scheduler และจำนวนข่าวต่อฟีด (มีผลทันทีหลังบันทึก)</p>
+                  <h3 className="text-sm font-bold text-slate-900">รอบเวลาการดึงข้อมูลและงบประมาณ AI</h3>
+                  <p className="text-xs text-slate-500">ปรับความถี่การทำงานอัตโนมัติและจำนวนข่าวต่อฟีด</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -4154,7 +4144,7 @@ export default function App() {
                       onChange={(e) => setSysSettings({ ...sysSettings, ingest_interval_minutes: Number(e.target.value) })}
                       className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900"
                     />
-                    <span className="text-[11px] text-slate-400 block">ขั้นต่ำ 5 นาที (ค่าแนะนำ 60 นาที)</span>
+                    <span className="text-[11px] text-slate-400 block">ขั้นต่ำ 5 นาที</span>
                   </div>
 
                   <div className="space-y-1.5">
@@ -4191,7 +4181,7 @@ export default function App() {
                       onChange={(e) => setSysSettings({ ...sysSettings, google_trends_interval_hours: Number(e.target.value) })}
                       className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900"
                     />
-                    <span className="text-[11px] text-slate-400 block">ค่าแนะนำ 6 ชั่วโมง (1–168 ชั่วโมง)</span>
+                    <span className="text-[11px] text-slate-400 block">1–168 ชั่วโมง</span>
                   </div>
                 </div>
 
@@ -4232,8 +4222,7 @@ export default function App() {
             {activeSettingsTab === 'alerts' && (
               <form onSubmit={handleSaveSettings} className="bg-white rounded-xl p-6 border border-slate-200 space-y-6">
                 <div className="border-b border-slate-100 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900">เกณฑ์การแจ้งเตือนและช่องทางส่งออก (Alert Rules & Channels)</h3>
-                  <p className="text-xs text-slate-500">ค่า Token และรหัสผ่านจะถูกซ่อนเป็น •••••••• หลังบันทึก และไม่ส่งกลับมายังเบราว์เซอร์</p>
+                  <h3 className="text-sm font-bold text-slate-900">เกณฑ์การแจ้งเตือนและช่องทางส่งออก</h3>
                 </div>
 
                 {testAlertMsg && (
@@ -4855,7 +4844,7 @@ export default function App() {
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>พิมพ์ / บันทึก PDF (TH Sarabun)</span>
+                <span>พิมพ์ / บันทึก PDF</span>
               </button>
 
               <div className="flex items-center gap-2">
